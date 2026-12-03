@@ -5,7 +5,10 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Propietario registrado al que pueden pertenecer varias mascotas.
@@ -29,6 +32,9 @@ public class Propietario {
 
     @Column(nullable = false)
     private boolean activo = true;
+
+    @OneToMany(mappedBy = "propietario")
+    private List<Mascota> mascotas = new ArrayList<>();
 
     public int getId() {
         return id;
@@ -84,6 +90,14 @@ public class Propietario {
 
     public void setActivo(boolean activo) {
         this.activo = activo;
+    }
+
+    public List<Mascota> getMascotas() {
+        return mascotas;
+    }
+
+    public void setMascotas(List<Mascota> mascotas) {
+        this.mascotas = mascotas;
     }
 
     public void darDeBaja() {
