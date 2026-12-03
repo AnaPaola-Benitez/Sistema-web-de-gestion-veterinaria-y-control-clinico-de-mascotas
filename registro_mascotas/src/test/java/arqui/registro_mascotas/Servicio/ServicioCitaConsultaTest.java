@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -104,30 +107,49 @@ class ServicioCitaConsultaTest {
     }
 
     @Test
-    void proximas_fechaFija_consultaDesdeFechaExcluyendoCanceladas() {
+    void proximas_fechaFija_consultaDesdeFechaSoloProgramadas() {
         List<Cita> respuesta = List.of(primera, segunda);
-        when(repositorio.findByFechaGreaterThanEqualAndEstadoNotOrderByFechaAscHoraAsc(
-                FECHA, EstadoCita.CANCELADA)).thenReturn(respuesta);
+        when(repositorio.findByFechaGreaterThanEqualAndEstadoOrderByFechaAscHoraAsc(
+                FECHA, EstadoCita.PROGRAMADA)).thenReturn(respuesta);
 
         List<Cita> resultado = servicio.proximas(FECHA);
 
         assertIterableEquals(respuesta, resultado);
-        verify(repositorio).findByFechaGreaterThanEqualAndEstadoNotOrderByFechaAscHoraAsc(
-                FECHA, EstadoCita.CANCELADA);
+        verify(repositorio).findByFechaGreaterThanEqualAndEstadoOrderByFechaAscHoraAsc(
+                FECHA, EstadoCita.PROGRAMADA);
         verifyNoMoreInteractions(repositorio);
     }
 
     @Test
     void proximas_sinCoincidencias_devuelveListaVacia() {
         LocalDate fechaConsulta = FECHA.plusDays(30);
-        when(repositorio.findByFechaGreaterThanEqualAndEstadoNotOrderByFechaAscHoraAsc(
-                fechaConsulta, EstadoCita.CANCELADA)).thenReturn(List.of());
+        when(repositorio.findByFechaGreaterThanEqualAndEstadoOrderByFechaAscHoraAsc(
+                fechaConsulta, EstadoCita.PROGRAMADA)).thenReturn(List.of());
 
         List<Cita> resultado = servicio.proximas(fechaConsulta);
 
         assertTrue(resultado.isEmpty());
-        verify(repositorio).findByFechaGreaterThanEqualAndEstadoNotOrderByFechaAscHoraAsc(
-                fechaConsulta, EstadoCita.CANCELADA);
+        verify(repositorio).findByFechaGreaterThanEqualAndEstadoOrderByFechaAscHoraAsc(
+                fechaConsulta, EstadoCita.PROGRAMADA);
+    }
+
+    @Test
+    void proximas_fechaNula_consultaDesdeHoySoloProgramadas() {
+        when(repositorio.findByFechaGreaterThanEqualAndEstadoOrderByFechaAscHoraAsc(
+                any(LocalDate.class), eq(EstadoCita.PROGRAMADA))).thenReturn(List.of());
+        LocalDate fechaAntes = LocalDate.now();
+
+        List<Cita> resultado = servicio.proximas(null);
+
+        LocalDate fechaDespues = LocalDate.now();
+        ArgumentCaptor<LocalDate> fechaCapturada = ArgumentCaptor.forClass(LocalDate.class);
+        verify(repositorio).findByFechaGreaterThanEqualAndEstadoOrderByFechaAscHoraAsc(
+                fechaCapturada.capture(), eq(EstadoCita.PROGRAMADA));
+        assertTrue(resultado.isEmpty());
+        assertTrue(!fechaCapturada.getValue().isBefore(fechaAntes)
+                && !fechaCapturada.getValue().isAfter(fechaDespues));
+        verifyNoMoreInteractions(repositorio);
+        verifyNoInteractions(repositorioMascotas);
     }
 
     @ParameterizedTest(name = "ocupado={0}, disponible={1}")

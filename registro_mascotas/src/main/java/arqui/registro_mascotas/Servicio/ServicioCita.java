@@ -55,6 +55,9 @@ public class ServicioCita {
     @Transactional
     public Cita modificar(int id, Cita c) {
         Cita existente = buscar(id);
+        if (existente.getEstado() != EstadoCita.PROGRAMADA) {
+            throw new IllegalStateException("Solo se pueden modificar citas programadas.");
+        }
         validar(c);
         Mascota mascota = repositorioMascotas.findById(c.getMascota().getId())
                 .orElseThrow(() -> new IllegalArgumentException("La mascota seleccionada no existe."));
@@ -89,8 +92,8 @@ public class ServicioCita {
     @Transactional(readOnly = true)
     public List<Cita> proximas(LocalDate f) {
         LocalDate fechaConsulta = (f != null) ? f : LocalDate.now();
-        return repositorio.findByFechaGreaterThanEqualAndEstadoNotOrderByFechaAscHoraAsc(
-                fechaConsulta, EstadoCita.CANCELADA);
+        return repositorio.findByFechaGreaterThanEqualAndEstadoOrderByFechaAscHoraAsc(
+                fechaConsulta, EstadoCita.PROGRAMADA);
     }
 
     public void validar(Cita c) {

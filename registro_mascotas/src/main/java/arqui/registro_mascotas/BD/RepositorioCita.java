@@ -11,7 +11,7 @@ import arqui.registro_mascotas.Modelo.EstadoCita;
 public interface RepositorioCita extends JpaRepository<Cita, Integer> {
     boolean existsByFechaAndHoraAndEstadoNot(LocalDate fecha, LocalTime hora, EstadoCita estado);
     boolean existsByFechaAndHoraAndEstadoNotAndIdNot(LocalDate fecha, LocalTime hora, EstadoCita estado, Integer id);
-    List<Cita> findByFechaGreaterThanEqualAndEstadoNotOrderByFechaAscHoraAsc(LocalDate fecha, EstadoCita estado);
+    List<Cita> findByFechaGreaterThanEqualAndEstadoOrderByFechaAscHoraAsc(LocalDate fecha, EstadoCita estado);
     List<Cita> findByEstadoOrderByFechaAscHoraAsc(EstadoCita estado);
     List<Cita> findAllByOrderByFechaAscHoraAsc();
     boolean existsByMascotaId(Integer id);

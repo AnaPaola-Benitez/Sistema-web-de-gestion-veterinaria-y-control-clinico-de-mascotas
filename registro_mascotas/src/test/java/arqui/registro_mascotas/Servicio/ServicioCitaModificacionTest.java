@@ -18,6 +18,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -62,7 +64,7 @@ class ServicioCitaModificacionTest {
         existente.setFecha(FECHA_ORIGINAL);
         existente.setHora(HORA_ORIGINAL);
         existente.setMotivo("Control anterior");
-        existente.setEstado(EstadoCita.ATENDIDA);
+        existente.setEstado(EstadoCita.PROGRAMADA);
 
         Mascota mascotaRecibida = new Mascota();
         mascotaRecibida.setId(7);
@@ -94,7 +96,7 @@ class ServicioCitaModificacionTest {
                 () -> assertEquals(cambios.getFecha(), resultado.getFecha()),
                 () -> assertEquals(cambios.getHora(), resultado.getHora()),
                 () -> assertEquals("Revisión general", resultado.getMotivo()),
-                () -> assertEquals(EstadoCita.ATENDIDA, resultado.getEstado()));
+                () -> assertEquals(EstadoCita.PROGRAMADA, resultado.getEstado()));
         verify(repositorio).existsByFechaAndHoraAndEstadoNotAndIdNot(
                 cambios.getFecha(), cambios.getHora(), EstadoCita.CANCELADA, ID_CITA);
         verify(repositorio).save(existente);
@@ -117,13 +119,31 @@ class ServicioCitaModificacionTest {
 
     @Test
     void modificar_estadoInformado_actualizaEstado() {
-        cambios.setEstado(EstadoCita.PROGRAMADA);
+        cambios.setEstado(EstadoCita.ATENDIDA);
         prepararModificacionDisponible();
 
         Cita resultado = servicio.modificar(ID_CITA, cambios);
 
-        assertEquals(EstadoCita.PROGRAMADA, resultado.getEstado());
+        assertEquals(EstadoCita.ATENDIDA, resultado.getEstado());
         verify(repositorio).save(existente);
+    }
+
+    @ParameterizedTest(name = "estado original={0}")
+    @EnumSource(value = EstadoCita.class, names = {"ATENDIDA", "CANCELADA"})
+    void modificar_citaNoProgramada_rechazaSinMutarNiConsultarOtrosDatos(
+            EstadoCita estadoOriginal) {
+        existente.setEstado(estadoOriginal);
+        cambios.setEstado(EstadoCita.PROGRAMADA);
+        when(repositorio.findById(ID_CITA)).thenReturn(Optional.of(existente));
+
+        IllegalStateException error = assertThrows(
+                IllegalStateException.class, () -> servicio.modificar(ID_CITA, cambios));
+
+        assertEquals("Solo se pueden modificar citas programadas.", error.getMessage());
+        comprobarCitaOriginalSinCambios(estadoOriginal);
+        verify(repositorio).findById(ID_CITA);
+        verifyNoMoreInteractions(repositorio);
+        verifyNoInteractions(repositorioMascotas);
     }
 
     @Test
@@ -185,13 +205,17 @@ class ServicioCitaModificacionTest {
     }
 
     private void comprobarCitaOriginalSinCambios() {
+        comprobarCitaOriginalSinCambios(EstadoCita.PROGRAMADA);
+    }
+
+    private void comprobarCitaOriginalSinCambios(EstadoCita estadoEsperado) {
         assertAll(
                 () -> assertEquals(ID_CITA, existente.getId()),
                 () -> assertSame(mascotaOriginal, existente.getMascota()),
                 () -> assertEquals(FECHA_ORIGINAL, existente.getFecha()),
                 () -> assertEquals(HORA_ORIGINAL, existente.getHora()),
                 () -> assertEquals("Control anterior", existente.getMotivo()),
-                () -> assertEquals(EstadoCita.ATENDIDA, existente.getEstado()));
+                () -> assertEquals(estadoEsperado, existente.getEstado()));
     }
 
     private void prepararModificacionDisponible() {
