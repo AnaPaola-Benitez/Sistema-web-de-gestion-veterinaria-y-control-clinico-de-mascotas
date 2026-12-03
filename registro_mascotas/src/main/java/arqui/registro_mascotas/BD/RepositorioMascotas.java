@@ -1,16 +1,27 @@
 package arqui.registro_mascotas.BD;
 
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import arqui.registro_mascotas.Modelo.Mascota;
-import java.util.List;
 
-/*
- * El repositorio es la clase encargada de permitir que realicemos cambios en la base de datos sin necesidad de escribir nuestras "querys" de forma manual
- * JpaRepository contiene los métodos necesarios para construir un crud, por lo cual no es necesario declarar ningún método nosotros mismos
+/**
+ * Repositorio JPA para la persistencia y consulta de mascotas registradas (RF-01 a RF-06 y RF-22).
  */
+public interface RepositorioMascotas extends JpaRepository<Mascota, Integer> {
 
-public interface RepositorioMascotas extends JpaRepository<Mascota, Integer>{
+    /**
+     * Busca mascotas cuyo nombre contenga el texto indicado, sin distinguir mayúsculas o minúsculas.
+     *
+     * @param nombre fragmento del nombre a buscar
+     * @return lista de mascotas coincidentes
+     */
     List<Mascota> findByNombreContainingIgnoreCase(String nombre);
 
+    /**
+     * Recupera todas las mascotas pertenecientes a un propietario específico.
+     *
+     * @param id identificador del propietario
+     * @return lista de mascotas asociadas al propietario
+     */
     List<Mascota> findByPropietarioId(int id);
 }

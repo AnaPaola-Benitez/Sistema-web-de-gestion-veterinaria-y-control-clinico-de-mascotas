@@ -12,7 +12,8 @@ import arqui.registro_mascotas.Modelo.AtencionClinica;
 import arqui.registro_mascotas.Modelo.Mascota;
 
 /**
- * Servicio para el registro y consulta cronológica del historial médico de las mascotas (RF-16 y RF-17).
+ * Servicio de negocio para el registro y consulta cronológica del historial médico
+ * de las mascotas (RF-16 y RF-17).
  */
 @Service
 public class ServicioHistorialMedico {
@@ -20,12 +21,26 @@ public class ServicioHistorialMedico {
     private final RepositorioHistorialMedico repositorio;
     private final RepositorioMascotas repositorioMascotas;
 
+    /**
+     * Construye el servicio de historial médico con sus repositorios asociados.
+     *
+     * @param repositorio         repositorio de atenciones clínicas
+     * @param repositorioMascotas repositorio de mascotas registradas
+     */
     public ServicioHistorialMedico(RepositorioHistorialMedico repositorio,
                                    RepositorioMascotas repositorioMascotas) {
         this.repositorio = repositorio;
         this.repositorioMascotas = repositorioMascotas;
     }
 
+    /**
+     * Registra una nueva atención clínica asociada a una mascota existente.
+     * Si no se especifica fecha, asigna automáticamente la fecha actual del sistema.
+     *
+     * @param a datos de la atención clínica a guardar
+     * @return atención clínica registrada en base de datos
+     * @throws IllegalArgumentException si los datos son inválidos o la mascota no existe
+     */
     @Transactional
     public AtencionClinica registrar(AtencionClinica a) {
         validar(a);
@@ -38,6 +53,14 @@ public class ServicioHistorialMedico {
         return repositorio.save(a);
     }
 
+    /**
+     * Consulta el historial de atenciones clínicas de una mascota ordenado
+     * de la consulta más reciente a la más antigua.
+     *
+     * @param mascotaId identificador de la mascota
+     * @return lista cronológica descendente de atenciones clínicas
+     * @throws IllegalArgumentException si el identificador de la mascota no existe
+     */
     @Transactional(readOnly = true)
     public List<AtencionClinica> consultar(int mascotaId) {
         if (!repositorioMascotas.existsById(mascotaId)) {
@@ -46,6 +69,12 @@ public class ServicioHistorialMedico {
         return repositorio.findByMascotaIdOrderByFechaDesc(mascotaId);
     }
 
+    /**
+     * Valida los campos obligatorios de una atención clínica (mascota, diagnóstico y tratamiento).
+     *
+     * @param a atención clínica a validar
+     * @throws IllegalArgumentException si falta algún campo obligatorio o es inválido
+     */
     public void validar(AtencionClinica a) {
         if (a == null) {
             throw new IllegalArgumentException("Los datos de la atención clínica son obligatorios.");
