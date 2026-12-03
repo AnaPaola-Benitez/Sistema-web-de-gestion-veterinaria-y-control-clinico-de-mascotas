@@ -27,10 +27,6 @@ public class ServicioPropietario {
         this.repositorioMascotas = repositorioMascotas;
     }
 
-    public ServicioPropietario(RepositorioPropietario repositorio) {
-        this(repositorio, null);
-    }
-
     @Transactional
     public Propietario registrar(Propietario p) {
         validar(p);
@@ -74,9 +70,6 @@ public class ServicioPropietario {
     @Transactional(readOnly = true)
     public List<Mascota> consultarMascotas(int id) {
         buscar(id);
-        if (repositorioMascotas == null) {
-            return List.of();
-        }
         return repositorioMascotas.findByPropietarioId(id);
     }
 
