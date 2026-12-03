@@ -8,7 +8,7 @@ Aplicación web desarrollada en **Java** con **Spring Boot**, **Spring Data JPA*
 
 Antes de compilar y ejecutar el proyecto, asegúrate de contar con las siguientes herramientas instaladas:
 
-* **Java Development Kit (JDK):** Versión 17 o superior.
+* **Java Development Kit (JDK):** Versión 21. El `pom.xml` configura la compilación para Java 21; Java 17 no es compatible con esta configuración.
 * **Apache Maven:** Versión 3.8+ (o utilizar el wrapper `./mvnw` / `mvnw.cmd` incluido en `registro_mascotas/`).
 * **MySQL Server:** Versión 8.0 o superior en ejecución (por ejemplo, mediante XAMPP, MySQL Workbench o servicio local).
 
@@ -18,17 +18,24 @@ Antes de compilar y ejecutar el proyecto, asegúrate de contar con las siguiente
 
 1. **Clonar el repositorio:**
    ```bash
-   git clone [https://github.com/](https://github.com/)<usuario>/Sistema-web-de-gestion-veterinaria-y-control-clinico-de-mascotas.git
+   git clone https://github.com/AnaPaola-Benitez/Sistema-web-de-gestion-veterinaria-y-control-clinico-de-mascotas.git
    cd Sistema-web-de-gestion-veterinaria-y-control-clinico-de-mascotas/registro_mascotas
    ```
 
-2. **Configurar la base de datos en MySQL:**
+2. **Verificar que Maven utiliza Java 21:**
+   Dentro de `registro_mascotas/`, ejecuta:
+   ```bash
+   mvn -version
+   ```
+   Si utilizas el wrapper incluido, ejecuta `./mvnw --version` en Linux/macOS o `.\mvnw.cmd --version` en Windows. La salida debe indicar `Java version: 21`. Si muestra otra versión, configura `JAVA_HOME` con la ruta de la carpeta raíz de tu instalación del JDK 21 (no la carpeta `bin`) antes de compilar o ejecutar las pruebas.
+
+3. **Configurar la base de datos en MySQL:**
    Crea la base de datos vacía en MySQL o phpMyAdmin (Hibernate generará automáticamente las tablas al iniciar la aplicación):
    ```sql
    CREATE DATABASE IF NOT EXISTS mascotas CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
 
-3. **Verificar credenciales en `application.properties`:**
+4. **Verificar credenciales en `application.properties`:**
    Revisa el archivo `registro_mascotas/src/main/resources/application.properties` y ajusta el puerto, usuario o contraseña de MySQL según tu entorno local:
    ```properties
    spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
@@ -62,10 +69,22 @@ Todos los comandos Maven deben ejecutarse dentro del directorio `registro_mascot
   * Agenda de citas: `http://localhost:8080/citas`
   * Vacunación pendiente: `http://localhost:8080/vacunacion/pendientes`
 
-* **Ejecutar las pruebas unitarias e integración (JUnit 5):**
+* **Ejecutar las pruebas unitarias (JUnit 5):**
   ```bash
   mvn test
   ```
+  Estas pruebas no requieren MySQL. Este comando no incluye la prueba de integración `RegistroMascotasApplicationIT`.
+
+* **Ejecutar la prueba de integración del contexto de Spring Boot:**
+  Primero asegúrate de que MySQL 8 esté en ejecución, que exista la base de datos `mascotas` y que las credenciales estén configuradas como se indica en los pasos de instalación. Después ejecuta:
+  ```bash
+  mvn -Dtest=RegistroMascotasApplicationIT test
+  ```
+  En Windows, con el wrapper incluido:
+  ```powershell
+  .\mvnw.cmd -Dtest=RegistroMascotasApplicationIT test
+  ```
+  La prueba carga el contexto completo de Spring Boot y comprueba su conexión con MySQL; no es necesario iniciar la aplicación en otra terminal. Se invoca explícitamente porque el nombre terminado en `IT` no forma parte de la selección predeterminada de `mvn test`.
 
 * **Generar la documentación técnica HTML con Javadoc:**
   ```bash
