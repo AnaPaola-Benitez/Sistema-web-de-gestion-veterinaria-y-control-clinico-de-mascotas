@@ -34,6 +34,7 @@ Antes de compilar y ejecutar el proyecto, asegúrate de contar con las siguiente
    ```sql
    CREATE DATABASE IF NOT EXISTS mascotas CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
+   Hibernate también crea la restricción que impide citas no canceladas en la misma fecha y hora. Si una base existente contiene horarios duplicados, la aplicación detendrá el arranque con un mensaje para revisar esas citas antes de continuar; no se cancelan ni eliminan registros automáticamente.
 
 4. **Verificar credenciales en `application.properties`:**
    Revisa el archivo `registro_mascotas/src/main/resources/application.properties` y ajusta el puerto, usuario o contraseña de MySQL según tu entorno local:
@@ -69,11 +70,12 @@ Todos los comandos Maven deben ejecutarse dentro del directorio `registro_mascot
   * Agenda de citas: `http://localhost:8080/citas`
   * Vacunación pendiente: `http://localhost:8080/vacunacion/pendientes`
 
-* **Ejecutar las pruebas unitarias (JUnit 5):**
+* **Ejecutar las pruebas automatizadas sin MySQL (JUnit 5):**
   ```bash
   mvn test
   ```
   Estas pruebas no requieren MySQL. Este comando no incluye la prueba de integración `RegistroMascotasApplicationIT`.
+  La regresión de concurrencia de citas utiliza una base H2 aislada en memoria y sincroniza dos transacciones después de consultar la disponibilidad. Comprueba dos altas, dos reprogramaciones y un alta contra una reprogramación para el mismo horario: solo una operación se confirma y la otra recibe el mensaje de conflicto. También verifica horarios distintos, cancelaciones y reutilización de horarios.
 
 * **Ejecutar la prueba de integración del contexto de Spring Boot:**
   Primero asegúrate de que MySQL 8 esté en ejecución, que exista la base de datos `mascotas` y que las credenciales estén configuradas como se indica en los pasos de instalación. Después ejecuta:
@@ -140,6 +142,7 @@ Sistema-web-de-gestion-veterinaria-y-control-clinico-de-mascotas/
    * La eliminación individual o múltiple de mascotas captura `DataIntegrityViolationException` para informar de forma controlada si existen citas, vacunas o atenciones médicas vinculadas.
 4. **Control de Disponibilidad de Citas:**
    Antes de programar o reprogramar una cita, `ServicioCita` verifica que no exista otra cita activa (`estado != CANCELADA`) en la misma fecha y hora, excluyendo el propio identificador durante una edición.
+   La restricción única `uk_citas_horario_activo` en la base de datos impide que dos solicitudes simultáneas ocupen el mismo horario aunque ambas lo hayan consultado libre. La columna generada `horario_ocupado` vale `1` para las citas no canceladas y `NULL` para las canceladas, lo que permite conservarlas y reutilizar su horario. El servicio usa `saveAndFlush` dentro de la transacción y convierte únicamente la colisión de esta restricción en el mensaje de horario ocupado; una reprogramación rechazada revierte sus cambios. Al arrancar, `VerificadorHorarioCitas` comprueba que el índice esté instalado y detiene el arranque si falta.
 5. **Renderizado en el Servidor con Thymeleaf y Tailwind CSS:**
    Las plantillas HTML comparten una barra de navegación modular (`fragments/navbar.html`), validan campos opcionales antes de renderizar y reciben retroalimentación inmediata ante errores de negocio sin perder los datos capturados en los formularios.
 6. **Manejo Centralizado de Excepciones:**

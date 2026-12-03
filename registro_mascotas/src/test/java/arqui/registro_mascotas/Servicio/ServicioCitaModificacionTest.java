@@ -13,11 +13,14 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.sql.SQLException;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
@@ -99,7 +102,7 @@ class ServicioCitaModificacionTest {
                 () -> assertEquals(EstadoCita.PROGRAMADA, resultado.getEstado()));
         verify(repositorio).existsByFechaAndHoraAndEstadoNotAndIdNot(
                 cambios.getFecha(), cambios.getHora(), EstadoCita.CANCELADA, ID_CITA);
-        verify(repositorio).save(existente);
+        verify(repositorio).saveAndFlush(existente);
     }
 
     @Test
@@ -114,7 +117,7 @@ class ServicioCitaModificacionTest {
         assertEquals(HORA_ORIGINAL, resultado.getHora());
         verify(repositorio).existsByFechaAndHoraAndEstadoNotAndIdNot(
                 FECHA_ORIGINAL, HORA_ORIGINAL, EstadoCita.CANCELADA, ID_CITA);
-        verify(repositorio).save(existente);
+        verify(repositorio).saveAndFlush(existente);
     }
 
     @Test
@@ -125,7 +128,7 @@ class ServicioCitaModificacionTest {
         Cita resultado = servicio.modificar(ID_CITA, cambios);
 
         assertEquals(EstadoCita.ATENDIDA, resultado.getEstado());
-        verify(repositorio).save(existente);
+        verify(repositorio).saveAndFlush(existente);
     }
 
     @ParameterizedTest(name = "estado original={0}")
@@ -161,7 +164,7 @@ class ServicioCitaModificacionTest {
         comprobarCitaOriginalSinCambios();
         verify(repositorio).existsByFechaAndHoraAndEstadoNotAndIdNot(
                 cambios.getFecha(), cambios.getHora(), EstadoCita.CANCELADA, ID_CITA);
-        verify(repositorio, never()).save(any(Cita.class));
+        verify(repositorio, never()).saveAndFlush(any(Cita.class));
     }
 
     @Test
@@ -208,6 +211,31 @@ class ServicioCitaModificacionTest {
         comprobarCitaOriginalSinCambios(EstadoCita.PROGRAMADA);
     }
 
+    @Test
+    void modificar_colisionConcurrente_devuelveConflictoDeHorario() {
+        prepararModificacionDisponible();
+        var violacion = new ConstraintViolationException("Horario duplicado",
+                new SQLException("Duplicate entry", "23000", 1062), Cita.RESTRICCION_HORARIO);
+        var errorBD = new DataIntegrityViolationException("Horario duplicado", violacion);
+        when(repositorio.saveAndFlush(existente)).thenThrow(errorBD);
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> servicio.modificar(ID_CITA, cambios));
+
+        assertEquals("El nuevo horario solicitado ya está ocupado.", error.getMessage());
+        assertSame(errorBD, error.getCause());
+    }
+
+    @Test
+    void modificar_otroErrorDeIntegridad_noLoPresentaComoHorarioOcupado() {
+        prepararModificacionDisponible();
+        var errorBD = new DataIntegrityViolationException("Otra restricción");
+        when(repositorio.saveAndFlush(existente)).thenThrow(errorBD);
+
+        assertSame(errorBD, assertThrows(DataIntegrityViolationException.class,
+                () -> servicio.modificar(ID_CITA, cambios)));
+    }
+
     private void comprobarCitaOriginalSinCambios(EstadoCita estadoEsperado) {
         assertAll(
                 () -> assertEquals(ID_CITA, existente.getId()),
@@ -224,6 +252,6 @@ class ServicioCitaModificacionTest {
         when(repositorio.existsByFechaAndHoraAndEstadoNotAndIdNot(
                 cambios.getFecha(), cambios.getHora(), EstadoCita.CANCELADA, ID_CITA))
                 .thenReturn(false);
-        when(repositorio.save(existente)).thenReturn(existente);
+        when(repositorio.saveAndFlush(existente)).thenReturn(existente);
     }
 }

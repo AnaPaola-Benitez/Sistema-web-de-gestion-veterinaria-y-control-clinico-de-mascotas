@@ -3,7 +3,10 @@ package arqui.registro_mascotas.Servicio;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Locale;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,7 +57,7 @@ public class ServicioCita {
         }
         c.setMascota(mascota);
         c.setEstado(EstadoCita.PROGRAMADA);
-        return repositorio.save(c);
+        return guardarConHorarioUnico(c, "Ya existe una cita programada en esa fecha y hora.");
     }
 
     /**
@@ -110,7 +113,25 @@ public class ServicioCita {
         if (c.getEstado() != null) {
             existente.setEstado(c.getEstado());
         }
-        return repositorio.save(existente);
+        return guardarConHorarioUnico(existente, "El nuevo horario solicitado ya está ocupado.");
+    }
+
+    private Cita guardarConHorarioUnico(Cita cita, String mensajeConflicto) {
+        try {
+            // Fuerza la comprobación del índice dentro de este método transaccional,
+            // para devolver el mismo error de negocio también en solicitudes simultáneas.
+            return repositorio.saveAndFlush(cita);
+        } catch (DataIntegrityViolationException error) {
+            for (Throwable causa = error; causa != null; causa = causa.getCause()) {
+                if (causa instanceof ConstraintViolationException violacion
+                        && violacion.getConstraintName() != null
+                        && violacion.getConstraintName().toLowerCase(Locale.ROOT)
+                                .contains(Cita.RESTRICCION_HORARIO)) {
+                    throw new IllegalStateException(mensajeConflicto, error);
+                }
+            }
+            throw error;
+        }
     }
 
     /**

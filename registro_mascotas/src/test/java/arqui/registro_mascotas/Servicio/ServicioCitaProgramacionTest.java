@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.sql.SQLException;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -19,6 +20,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -71,7 +74,7 @@ class ServicioCitaProgramacionTest {
         when(repositorioMascotas.findById(7)).thenReturn(Optional.of(mascotaPersistida));
         when(repositorio.existsByFechaAndHoraAndEstadoNot(
                 cita.getFecha(), cita.getHora(), EstadoCita.CANCELADA)).thenReturn(false);
-        when(repositorio.save(cita)).thenReturn(cita);
+        when(repositorio.saveAndFlush(cita)).thenReturn(cita);
 
         Cita resultado = servicio.programar(cita);
 
@@ -84,7 +87,7 @@ class ServicioCitaProgramacionTest {
                 () -> assertEquals(EstadoCita.PROGRAMADA, resultado.getEstado()));
         verify(repositorio).existsByFechaAndHoraAndEstadoNot(
                 cita.getFecha(), cita.getHora(), EstadoCita.CANCELADA);
-        verify(repositorio).save(cita);
+        verify(repositorio).saveAndFlush(cita);
     }
 
     @Test
@@ -97,7 +100,30 @@ class ServicioCitaProgramacionTest {
                 IllegalStateException.class, () -> servicio.programar(cita));
 
         assertEquals("Ya existe una cita programada en esa fecha y hora.", error.getMessage());
-        verify(repositorio, never()).save(any(Cita.class));
+        verify(repositorio, never()).saveAndFlush(any(Cita.class));
+    }
+
+    @Test
+    void programar_colisionConcurrente_devuelveConflictoDeHorario() {
+        when(repositorioMascotas.findById(7)).thenReturn(Optional.of(mascotaPersistida));
+        var violacion = new ConstraintViolationException("Horario duplicado",
+                new SQLException("Duplicate entry", "23000", 1062), Cita.RESTRICCION_HORARIO);
+        var errorBD = new DataIntegrityViolationException("Horario duplicado", violacion);
+        when(repositorio.saveAndFlush(cita)).thenThrow(errorBD);
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, () -> servicio.programar(cita));
+
+        assertEquals("Ya existe una cita programada en esa fecha y hora.", error.getMessage());
+        assertSame(errorBD, error.getCause());
+    }
+
+    @Test
+    void programar_otroErrorDeIntegridad_noLoPresentaComoHorarioOcupado() {
+        when(repositorioMascotas.findById(7)).thenReturn(Optional.of(mascotaPersistida));
+        var errorBD = new DataIntegrityViolationException("Otra restricción");
+        when(repositorio.saveAndFlush(cita)).thenThrow(errorBD);
+
+        assertSame(errorBD, assertThrows(DataIntegrityViolationException.class, () -> servicio.programar(cita)));
     }
 
     @Test

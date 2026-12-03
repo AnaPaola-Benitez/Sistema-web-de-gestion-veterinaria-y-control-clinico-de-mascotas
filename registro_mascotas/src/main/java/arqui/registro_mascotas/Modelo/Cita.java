@@ -9,8 +9,13 @@ import java.time.LocalTime;
  * Entidad JPA que modela una cita veterinaria programada para una mascota registrada.
  */
 @Entity
-@Table(name = "citas")
+@Table(name = "citas", uniqueConstraints = @UniqueConstraint(
+        name = Cita.RESTRICCION_HORARIO,
+        columnNames = {"fecha", "hora", "horario_ocupado"}))
 public class Cita {
+
+    /** Nombre de la restricción que impide reservar dos veces un horario activo. */
+    public static final String RESTRICCION_HORARIO = "uk_citas_horario_activo";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -35,6 +40,12 @@ public class Cita {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private EstadoCita estado = EstadoCita.PROGRAMADA;
+
+    // La base de datos recalcula este valor al insertar, modificar o cancelar.
+    // Los NULL permiten conservar varias canceladas y volver a ocupar el horario.
+    @Column(name = "horario_ocupado", insertable = false, updatable = false,
+            columnDefinition = "integer generated always as (case when estado = 'CANCELADA' then null else 1 end)")
+    private Integer horarioOcupado;
 
     /**
      * Construye una cita veterinaria vacía con estado inicial {@link EstadoCita#PROGRAMADA}.
