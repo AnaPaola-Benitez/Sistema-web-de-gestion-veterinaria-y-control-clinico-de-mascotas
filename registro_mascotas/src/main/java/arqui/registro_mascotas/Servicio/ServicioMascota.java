@@ -4,9 +4,9 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import arqui.registro_mascotas.BD.RepositorioMascotas;
 import arqui.registro_mascotas.BD.RepositorioPropietario;
@@ -14,9 +14,9 @@ import arqui.registro_mascotas.Modelo.Mascota;
 import arqui.registro_mascotas.Modelo.Propietario;
 
 /**
- * Gestiona las operaciones y validaciones de mascotas de los RF-01 a RF-06.
- * Exige un propietario registrado al crear o actualizar una mascota.
- * Las reglas de registros clínicos se integrarán al implementar esos módulos.
+ * Servicio de negocio que gestiona el registro, consulta, actualización, eliminación
+ * y validación de mascotas (RF-01 a RF-06). Exige un propietario registrado y respeta
+ * la integridad referencial con los módulos clínicos asociados.
  */
 @Service
 public class ServicioMascota {
@@ -25,9 +25,9 @@ public class ServicioMascota {
     private final RepositorioPropietario repositorioPropietario;
 
     /**
-     * Crea el servicio con su dependencia de persistencia.
+     * Crea el servicio de mascotas con sus dependencias de persistencia.
      *
-     * @param repositorio repositorio de mascotas
+     * @param repositorio            repositorio de mascotas
      * @param repositorioPropietario repositorio de propietarios existentes
      */
     public ServicioMascota(RepositorioMascotas repositorio, RepositorioPropietario repositorioPropietario) {
@@ -36,12 +36,12 @@ public class ServicioMascota {
     }
 
     /**
-     * Registra una mascota después de validar sus datos (RF-01 y RF-06).
+     * Registra una mascota después de validar sus datos y verificar su propietario (RF-01 y RF-06).
      *
      * @param mascota datos de la nueva mascota
-     * @return mascota almacenada con su identificador
+     * @return mascota almacenada con su identificador generado
      * @throws IllegalArgumentException si los datos son inválidos, ya tienen ID
-     *         o el propietario no está registrado
+     *                                  o el propietario no está registrado
      */
     @Transactional
     public Mascota registrar(Mascota mascota) {
@@ -54,7 +54,7 @@ public class ServicioMascota {
     }
 
     /**
-     * Consulta las mascotas registradas (RF-02).
+     * Consulta todas las mascotas registradas (RF-02).
      *
      * @return lista de mascotas, vacía cuando no hay registros
      */
@@ -64,7 +64,7 @@ public class ServicioMascota {
     }
 
     /**
-     * Consulta una mascota existente (RF-02).
+     * Consulta una mascota existente por su identificador (RF-02).
      *
      * @param id identificador de la mascota
      * @return mascota encontrada
@@ -80,33 +80,31 @@ public class ServicioMascota {
      * Actualiza los campos editables de una mascota existente (RF-03 y RF-06).
      * El identificador de los datos recibidos no modifica el registro elegido.
      *
-     * @param id identificador del registro que se actualizará
+     * @param id    identificador del registro que se actualizará
      * @param datos nuevos valores de nombre, edad, fotografía, propietario y datos clínicos
      * @return mascota actualizada
      * @throws IllegalArgumentException si los datos son inválidos, no existe el ID
-     *         o el propietario no está registrado
+     *                                  o el propietario no está registrado
      */
     @Transactional
     public Mascota actualizar(int id, Mascota datos) {
         Propietario propietario = validarYObtenerPropietario(datos);
         Mascota mascota = buscar(id);
 
-     actualizarDatosMascota(mascota, datos, propietario);
+        actualizarDatosMascota(mascota, datos, propietario);
 
-     return repositorio.save(mascota);
+        return repositorio.save(mascota);
     }
 
-    // Actualiza los atributos de la mascota sin cambiar su ID.
-    private void actualizarDatosMascota(Mascota mascota, Mascota datos,
-       Propietario propietario) {
-    mascota.setNombre(datos.getNombre());
-    mascota.setEdad(datos.getEdad());
-    mascota.setUrlImagen(datos.getUrlImagen());
-    mascota.setPropietario(propietario);
-    mascota.setEspecie(datos.getEspecie());
-    mascota.setRaza(datos.getRaza());
-    mascota.setSexo(datos.getSexo());
-    mascota.setPeso(datos.getPeso());
+    private void actualizarDatosMascota(Mascota mascota, Mascota datos, Propietario propietario) {
+        mascota.setNombre(datos.getNombre());
+        mascota.setEdad(datos.getEdad());
+        mascota.setUrlImagen(datos.getUrlImagen());
+        mascota.setPropietario(propietario);
+        mascota.setEspecie(datos.getEspecie());
+        mascota.setRaza(datos.getRaza());
+        mascota.setSexo(datos.getSexo());
+        mascota.setPeso(datos.getPeso());
     }
 
     /**
@@ -114,7 +112,7 @@ public class ServicioMascota {
      *
      * @param id identificador de la mascota
      * @throws IllegalArgumentException si la mascota no existe
-     * @throws IllegalStateException si hay registros relacionados que impiden eliminarla
+     * @throws IllegalStateException    si existen citas, atenciones o vacunas relacionadas que impiden eliminarla
      */
     @Transactional
     public void eliminar(int id) {
@@ -129,12 +127,12 @@ public class ServicioMascota {
     }
 
     /**
-     * Elimina una selección en una transacción (RF-05). Comprueba todos los
-     * identificadores antes de eliminar; una selección nula o vacía no hace cambios.
+     * Elimina una selección de mascotas en una sola transacción (RF-05).
+     * Comprueba todos los identificadores antes de eliminar; una selección nula o vacía no realiza cambios.
      *
-     * @param ids identificadores seleccionados
+     * @param ids identificadores seleccionados para eliminación
      * @throws IllegalArgumentException si hay un ID nulo o una mascota inexistente
-     * @throws IllegalStateException si hay registros relacionados que impiden la eliminación
+     * @throws IllegalStateException    si alguna mascota tiene registros clínicos o citas relacionadas
      */
     @Transactional
     public void eliminarMultiples(List<Integer> ids) {
@@ -157,14 +155,13 @@ public class ServicioMascota {
     }
 
     /**
-     * Valida los campos y la existencia del propietario (RF-01, RF-03 y RF-06).
+     * Valida los campos de la mascota y la existencia de su propietario (RF-01, RF-03 y RF-06).
      * El nombre es obligatorio, la edad admite cero y la fotografía es opcional.
      * Si se indica una fotografía, debe ser una URL HTTP o HTTPS con servidor.
-     * El peso se expresa en kg, debe ser finito y no negativo; cero indica que no se capturó.
+     * El peso se expresa en kilogramos, debe ser finito y no negativo; cero indica que no se capturó.
      *
      * @param mascota datos que se validarán
-     * @throws IllegalArgumentException si se incumple alguna regla o el propietario
-     *         no está registrado
+     * @throws IllegalArgumentException si se incumple alguna regla o el propietario no está registrado
      */
     @Transactional(readOnly = true)
     public void validar(Mascota mascota) {
@@ -182,22 +179,21 @@ public class ServicioMascota {
 
     private void validarDatos(Mascota mascota) {
         if (mascota == null) {
-        throw new IllegalArgumentException("Los datos de la mascota son obligatorios.");
-    }
-    if (mascota.getNombre() == null || mascota.getNombre().isBlank()) {
-        throw new IllegalArgumentException("El nombre de la mascota no puede estar vacío.");
-    }
-    if (mascota.getEdad() < 0) {
-        throw new IllegalArgumentException("La edad de la mascota no puede ser negativa.");
-    }
-    if (!Double.isFinite(mascota.getPeso()) || mascota.getPeso() < 0) {
-        throw new IllegalArgumentException("El peso de la mascota debe ser un número finito mayor o igual a cero.");
+            throw new IllegalArgumentException("Los datos de la mascota son obligatorios.");
+        }
+        if (mascota.getNombre() == null || mascota.getNombre().isBlank()) {
+            throw new IllegalArgumentException("El nombre de la mascota no puede estar vacío.");
+        }
+        if (mascota.getEdad() < 0) {
+            throw new IllegalArgumentException("La edad de la mascota no puede ser negativa.");
+        }
+        if (!Double.isFinite(mascota.getPeso()) || mascota.getPeso() < 0) {
+            throw new IllegalArgumentException("El peso de la mascota debe ser un número finito mayor o igual a cero.");
+        }
+
+        validarUrlImagen(mascota.getUrlImagen());
     }
 
-    validarUrlImagen(mascota.getUrlImagen());
-}
-
-    // Valida la URL de la fotografía.
     private void validarUrlImagen(String urlImagen) {
         if (urlImagen == null || urlImagen.isBlank()) {
             return;
@@ -206,7 +202,7 @@ public class ServicioMascota {
             URI uri = new URI(urlImagen);
             if (("http".equalsIgnoreCase(uri.getScheme())
                     || "https".equalsIgnoreCase(uri.getScheme())) && uri.getHost() != null) {
-               return;
+                return;
             }
         } catch (URISyntaxException ex) {
             throw new IllegalArgumentException("La URL de la fotografía debe ser una dirección HTTP o HTTPS válida.", ex);
