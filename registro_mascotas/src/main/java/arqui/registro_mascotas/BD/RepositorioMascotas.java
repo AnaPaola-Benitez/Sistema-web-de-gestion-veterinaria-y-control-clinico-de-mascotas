@@ -11,4 +11,6 @@ import java.util.List;
 
 public interface RepositorioMascotas extends JpaRepository<Mascota, Integer>{
     List<Mascota> findByNombreContainingIgnoreCase(String nombre);
+
+    List<Mascota> findByPropietarioId(int id);
 }
